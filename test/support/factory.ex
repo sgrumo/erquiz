@@ -10,6 +10,14 @@ defmodule ErQuiz.Factory do
     }
   end
 
+  def quiz_factory do
+    %ErQuiz.Quizzes.Quiz{
+      title: sequence(:quiz_title, &"Quiz #{&1}"),
+      description: "A test quiz description",
+      user: build(:user)
+    }
+  end
+
   def superadmin_factory do
     %ErQuiz.Accounts.User{
       firebase_uid: "firebase-admin-#{sequence(:firebase_admin_uid, &to_string/1)}",

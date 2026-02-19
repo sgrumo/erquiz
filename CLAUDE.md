@@ -35,6 +35,9 @@ mix ecto.reset         # Drop + recreate + migrate + seed
 - **`lib/er_quiz/auth/`** — Firebase JWT authentication (key store, token verification)
 - **`lib/er_quiz/accounts.ex`** — User accounts context
 - **`lib/er_quiz/accounts/user.ex`** — User schema (firebase_uid, email, name, role)
+- **`lib/er_quiz/quizzes.ex`** — Quizzes context (CRUD scoped to user)
+- **`lib/er_quiz/quizzes/quiz.ex`** — Quiz schema (title, description, belongs_to user)
+- **`lib/er_quiz_web/controllers/quiz_controller.ex`** — Quiz CRUD controller (authenticated)
 - **`lib/er_quiz_web/plugs/`** — Router plugs (RequireAuth for JWT, RequireSuperadmin for admin access)
 - **`lib/er_quiz_web/controllers/admin/`** — Superadmin controllers (user management)
 - **`lib/er_quiz_web/router.ex`** — Main router, forwards to domain-specific sub-routers
@@ -57,7 +60,9 @@ OTP supervision tree: Telemetry → Repo → TelemetryUI → FirebaseKeyStore (i
 - Gettext backend pattern: `use Gettext.Backend` in definition, `use Gettext, backend:` for usage
 - **Every public function and Ecto schema must have `@spec` annotations** — enforced by Credo (`Readability.Specs`) and validated by Dialyzer
 - Context functions return `{:ok, result} | ErQuiz.Errors.t()` — Dialyzer enforces only declared error reasons are used
-- `ErQuizWeb.FallbackController` maps `ErQuiz.Errors.reason()` atoms to HTTP status codes — use `action_fallback` in controllers
+- Changeset validation errors are converted to `{:error, :unprocessable_entity, errors_map}` with field-level messages
+- `ErQuizWeb.FallbackController` maps `ErQuiz.Errors.reason()` atoms to HTTP status codes, and `{:error, reason, details}` to detailed JSON errors — use `action_fallback` in controllers
+- Controller JSON responses wrap data in `%{data: ...}` structure
 - Authenticated API routes use the `:authenticated` pipeline which runs `ErQuizWeb.Plugs.RequireAuth`
 - Token verification is swappable via `:token_verifier` config (defaults to `ErQuiz.Auth.Token`, set to `ErQuiz.Auth.TokenMock` in test)
 - Tests mirror source structure; use `ErQuiz.DataCase` for DB tests and `ErQuizWeb.ConnCase` for HTTP tests
@@ -120,6 +125,7 @@ Bruno collection lives in `ErQuiz/` at the project root. **Every time an endpoin
 - `ErQuiz/environments/Local.bru` — local dev environment (`baseUrl`, `token`, `adminToken` vars)
 - Requests organized by domain folders mirroring the API structure:
   - `ErQuiz/Health/` — health check requests
+  - `ErQuiz/Quizzes/` — quiz CRUD requests (authenticated)
   - `ErQuiz/Admin/Users/` — superadmin user management requests
 - Authenticated endpoints use `{{token}}` header; superadmin endpoints use `{{adminToken}}`
 - Path parameters use Bruno's `:param` syntax with `params:path` block

@@ -1,0 +1,25 @@
+meta {
+  name: Create Quiz
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/quizzes
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "quiz": {
+      "title": "My Quiz",
+      "description": "A quiz description"
+    }
+  }
+}
