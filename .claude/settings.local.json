@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(mix deps.get:*)",
+      "Bash(mix compile:*)",
+      "Bash(mix test:*)",
+      "Bash(source:*)",
+      "Bash(mix credo:*)",
+      "WebFetch(domain:hexdocs.pm)",
+      "WebFetch(domain:github.com)",
+      "Bash(mix ecto.gen.migration:*)"
+    ]
+  }
+}
