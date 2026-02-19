@@ -28,3 +28,10 @@ config :phoenix, :plug_init_mode, :runtime
 
 # Disable TelemetryUI during tests
 config :telemetry_ui, disabled: true
+
+# Firebase Authentication
+config :er_quiz,
+  firebase_project_id: "er-quiz-test",
+  token_verifier: ErQuiz.Auth.TokenMock,
+  firebase_key_store_enabled: false,
+  superadmin_uids: ["firebase-superadmin-uid"]

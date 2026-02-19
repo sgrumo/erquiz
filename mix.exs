@@ -36,7 +36,7 @@ defmodule ErQuiz.MixProject do
   def application do
     [
       mod: {ErQuiz.Application, []},
-      extra_applications: [:logger, :runtime_tools]
+      extra_applications: [:logger, :runtime_tools, :inets, :ssl]
     ]
   end
 
@@ -63,6 +63,7 @@ defmodule ErQuiz.MixProject do
       {:telemetry_ui, "~> 5.0"},
       {:corsica, "~> 2.1"},
       {:plug_checkup, "~> 0.6"},
+      {:joken, "~> 2.6"},
       {:ex_machina, "~> 2.8", only: :test},
       {:excoveralls, "~> 0.18", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},

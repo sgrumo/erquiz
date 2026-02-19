@@ -21,6 +21,23 @@ if System.get_env("PHX_SERVER") do
 end
 
 if config_env() == :prod do
+  firebase_project_id =
+    System.get_env("FIREBASE_PROJECT_ID") ||
+      raise """
+      environment variable FIREBASE_PROJECT_ID is missing.
+      Set it to your Firebase project ID.
+      """
+
+  config :er_quiz, firebase_project_id: firebase_project_id
+
+  superadmin_uids =
+    case System.get_env("SUPERADMIN_UIDS") do
+      nil -> []
+      uids -> uids |> String.split(",") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    end
+
+  config :er_quiz, superadmin_uids: superadmin_uids
+
   database_url =
     System.get_env("DATABASE_URL") ||
       raise """

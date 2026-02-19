@@ -28,3 +28,5 @@ er_quiz-*.tar
 # Dialyzer PLT files.
 /priv/plts/
 
+.env
+

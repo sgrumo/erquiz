@@ -7,22 +7,31 @@ defmodule ErQuiz.Application do
 
   @impl true
   def start(_type, _args) do
-    children = [
-      ErQuizWeb.Telemetry,
-      ErQuiz.Repo,
-      {TelemetryUI, telemetry_ui_config()},
-      {DNSCluster, query: Application.get_env(:er_quiz, :dns_cluster_query) || :ignore},
-      {Phoenix.PubSub, name: ErQuiz.PubSub},
-      # Start a worker by calling: ErQuiz.Worker.start_link(arg)
-      # {ErQuiz.Worker, arg},
-      # Start to serve requests, typically the last entry
-      ErQuizWeb.Endpoint
-    ]
+    children =
+      [
+        ErQuizWeb.Telemetry,
+        ErQuiz.Repo,
+        {TelemetryUI, telemetry_ui_config()}
+      ] ++
+        maybe_firebase_key_store() ++
+        [
+          {DNSCluster, query: Application.get_env(:er_quiz, :dns_cluster_query) || :ignore},
+          {Phoenix.PubSub, name: ErQuiz.PubSub},
+          ErQuizWeb.Endpoint
+        ]
 
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: ErQuiz.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  defp maybe_firebase_key_store do
+    if Application.get_env(:er_quiz, :firebase_key_store_enabled, true) do
+      [ErQuiz.Auth.FirebaseKeyStore]
+    else
+      []
+    end
   end
 
   defp telemetry_ui_config do

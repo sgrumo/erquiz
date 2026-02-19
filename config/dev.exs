@@ -52,6 +52,9 @@ config :er_quiz, ErQuizWeb.Endpoint,
 # Enable dev routes for dashboard and mailbox
 config :er_quiz, dev_routes: true
 
+# Firebase Authentication
+config :er_quiz, firebase_project_id: System.get_env("FIREBASE_PROJECT_ID", "er-quiz-dev")
+
 # Do not include metadata nor timestamps in development logs
 config :logger, :console, format: "[$level] $message\n"
 

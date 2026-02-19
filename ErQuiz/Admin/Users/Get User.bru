@@ -1,0 +1,19 @@
+meta {
+  name: Get User
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/admin/users/:id
+  body: none
+  auth: none
+}
+
+params:path {
+  id:
+}
+
+headers {
+  Authorization: Bearer {{adminToken}}
+}

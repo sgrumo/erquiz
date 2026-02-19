@@ -6,10 +6,9 @@ defmodule ErQuizWeb do
   This can be used in your application as:
 
       use ErQuizWeb, :controller
-      use ErQuizWeb, :html
 
   The definitions below will be executed for every controller,
-  component, etc, so keep them short and clean, focused
+  channel, etc, so keep them short and clean, focused
   on imports, uses and aliases.
 
   Do NOT define functions inside the quoted expressions
@@ -38,8 +37,7 @@ defmodule ErQuizWeb do
   def controller do
     quote do
       use Phoenix.Controller,
-        formats: [:html, :json],
-        layouts: [html: ErQuizWeb.Layouts]
+        formats: [:json]
 
       import Plug.Conn
       use Gettext, backend: ErQuizWeb.Gettext

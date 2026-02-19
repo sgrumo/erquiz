@@ -9,7 +9,9 @@ import Config
 
 config :er_quiz,
   ecto_repos: [ErQuiz.Repo],
-  generators: [timestamp_type: :utc_datetime, binary_id: true]
+  generators: [timestamp_type: :utc_datetime, binary_id: true],
+  firebase_project_id: "your-firebase-project-id",
+  superadmin_uids: []
 
 # Configures the endpoint
 config :er_quiz, ErQuizWeb.Endpoint,

@@ -36,4 +36,17 @@ defmodule ErQuizWeb.ConnCase do
     ErQuiz.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
+
+  @doc "Adds a valid Firebase auth header to the connection."
+  @spec authenticate(Plug.Conn.t(), String.t()) :: Plug.Conn.t()
+  def authenticate(conn, uid \\ "firebase-uid-123") do
+    token = if uid == "firebase-uid-123", do: "valid_token", else: "valid_token:#{uid}"
+    Plug.Conn.put_req_header(conn, "authorization", "Bearer #{token}")
+  end
+
+  @doc "Adds a superadmin Firebase auth header to the connection."
+  @spec authenticate_superadmin(Plug.Conn.t()) :: Plug.Conn.t()
+  def authenticate_superadmin(conn) do
+    Plug.Conn.put_req_header(conn, "authorization", "Bearer superadmin_token")
+  end
 end
