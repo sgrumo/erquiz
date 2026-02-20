@@ -22,6 +22,8 @@ mix coveralls.html     # Run tests with HTML coverage report
 mix format             # Format code
 mix credo              # Run static analysis (strict mode)
 mix dialyzer           # Run Dialyzer type checking (first run builds PLT, slow)
+mix assets.build       # Build JS/CSS assets via esbuild
+mix assets.deploy      # Build minified + digest for production
 mix ecto.migrate       # Run pending migrations
 mix ecto.reset         # Drop + recreate + migrate + seed
 ```
@@ -53,8 +55,11 @@ mix ecto.reset         # Drop + recreate + migrate + seed
 - **`lib/er_quiz_web/controllers/room_controller.ex`** — `POST /api/quizzes/:quiz_id/room` opens a room (authenticated, verifies quiz ownership)
 - **`lib/er_quiz_web/channels/room_socket.ex`** — Socket at `/room` (no auth required for players, generates player_id on connect)
 - **`lib/er_quiz_web/channels/room_channel.ex`** — Channel `room:{room_id}`. Allowed messages: `admin:ban_player`, `admin:update_max_players`. Unknown messages rejected via guard.
-- **`lib/er_quiz_web/live/room_live.ex`** — Admin LiveView at `/rooms/:room_id` for monitoring players in real time
-- **`lib/er_quiz_web/live/auth_hook.ex`** — LiveView `on_mount` hook for session-based auth
+- **`lib/er_quiz_web/live/room_live.ex`** — Admin LiveView at `/admin/rooms/:room_id` for monitoring players in real time
+- **`lib/er_quiz_web/live/admin/dashboard_live.ex`** — Admin dashboard LiveView at `/admin`
+- **`lib/er_quiz_web/live/auth_hook.ex`** — LiveView `on_mount` hook for session-based auth (redirects to `/admin/login` on failure)
+- **`lib/er_quiz_web/controllers/admin/session_controller.ex`** — Login/logout controller (receives Firebase token, stores in session)
+- **`lib/er_quiz_web/controllers/admin/session_html/new.html.heex`** — Login page with email/password and Google Auth via Firebase JS SDK (CDN)
 - **`lib/er_quiz_web/components/layouts.ex`** — Layout components for LiveView (root + app templates)
 
 OTP supervision tree: Telemetry → Repo → TelemetryUI → FirebaseKeyStore (if enabled) → DNSCluster → PubSub → Registry (Rooms) → RoomSupervisor → Endpoint
@@ -90,7 +95,7 @@ Firebase JWT authentication. Frontend sends `Authorization: Bearer <firebase_id_
 - `ErQuizWeb.Plugs.RequireAuth` — extracts Bearer token, verifies, upserts user, assigns `:current_user`
 - `ErQuiz.Accounts.find_or_create_from_firebase/1` — upserts local user record from JWT claims
 
-Required env vars: `FIREBASE_PROJECT_ID` (required in prod, defaults in dev/test), `SUPERADMIN_UIDS` (comma-separated Firebase UIDs). See `.env.template`.
+Required env vars: `FIREBASE_PROJECT_ID` (required in prod, defaults in dev/test), `FIREBASE_API_KEY` (Firebase Web API key, required in prod), `SUPERADMIN_UIDS` (comma-separated Firebase UIDs). See `.env.template`.
 
 **Testing:** Token verification is mocked via `ErQuiz.Auth.TokenMock`. Use `authenticate(conn)` in ConnCase tests to simulate authenticated requests, `authenticate_superadmin(conn)` for superadmin requests.
 
@@ -116,6 +121,22 @@ Quiz rooms are real-time sessions where players join via WebSocket channels. Eac
 - **PubSub:** Room state changes broadcast to `room:{room_id}` topic. Events: `{:room_state_updated, state}`, `{:player_banned, player_id}`.
 - **Telemetry:** Room join/leave events emitted via `:telemetry.execute/3` at `[:er_quiz, :rooms, :join]` and `[:er_quiz, :rooms, :leave]`.
 - **Players don't need authentication** — they connect via the `/room` socket with an optional `name` param.
+
+## Admin Interface
+
+LiveView-based admin web interface at `/admin`. Uses Firebase client-side auth via JS SDK (loaded from CDN on login page).
+
+**Auth flow:** `GET /admin/login` → Firebase JS SDK authenticates user → JS POSTs idToken to `POST /admin/session` → `SessionController` verifies token and stores in session → redirects to `/admin` → `AuthHook` reads `session["auth_token"]` and assigns `:current_user`.
+
+- **Login:** `/admin/login` — email/password sign-in/sign-up + Google Auth. Firebase JS SDK v11 loaded from CDN.
+- **Dashboard:** `/admin` — landing page (LiveView, authenticated via `AuthHook`)
+- **Room Monitor:** `/admin/rooms/:room_id` — real-time room player monitoring
+- **Sign out:** `DELETE /admin/session` via form POST with `_method=delete`
+- **Two controller types:** API controllers use `use ErQuizWeb, :controller` (JSON-only), admin HTML controllers use `use ErQuizWeb, :html_controller` (HTML+JSON)
+- **Browser pipeline:** `:browser` pipeline includes session, CSRF, live flash, root layout
+- **Asset pipeline:** esbuild bundles `assets/js/app.js` → `priv/static/assets/app.js` (includes LiveSocket setup + CSS)
+
+Required env vars: `FIREBASE_API_KEY` (Firebase Web API key). See `.env.template`.
 
 ## Testing
 

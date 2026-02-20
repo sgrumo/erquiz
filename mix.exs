@@ -60,6 +60,7 @@ defmodule ErQuiz.MixProject do
       {:dns_cluster, "~> 0.1.1"},
       {:phoenix_live_view, "~> 1.0"},
       {:bandit, "~> 1.5"},
+      {:esbuild, "~> 0.8", runtime: Mix.env() == :dev},
       {:telemetry_ui, "~> 5.0"},
       {:corsica, "~> 2.1"},
       {:plug_checkup, "~> 0.6"},
@@ -82,10 +83,12 @@ defmodule ErQuiz.MixProject do
   # See the documentation for `Mix` for more info on aliases.
   defp aliases do
     [
-      setup: ["deps.get", "ecto.setup"],
+      setup: ["deps.get", "ecto.setup", "assets.build"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]
+      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
+      "assets.build": ["esbuild default"],
+      "assets.deploy": ["esbuild default --minify", "phx.digest"]
     ]
   end
 end

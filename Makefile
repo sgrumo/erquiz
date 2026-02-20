@@ -6,5 +6,4 @@ down:
 
 dev-api:
 	docker compose up -d
-	mix setup
-	mix phx.server
+	source .env && mix setup && mix phx.server

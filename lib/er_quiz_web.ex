@@ -47,6 +47,29 @@ defmodule ErQuizWeb do
     end
   end
 
+  def html_controller do
+    quote do
+      use Phoenix.Controller,
+        formats: [:html, :json]
+
+      import Plug.Conn
+      use Gettext, backend: ErQuizWeb.Gettext
+
+      unquote(verified_routes())
+    end
+  end
+
+  def html do
+    quote do
+      use Phoenix.Component
+
+      import Phoenix.HTML
+      import Phoenix.Controller, only: [get_csrf_token: 0]
+
+      unquote(verified_routes())
+    end
+  end
+
   def live_view do
     quote do
       use Phoenix.LiveView,
@@ -68,6 +91,7 @@ defmodule ErQuizWeb do
     quote do
       import Phoenix.HTML
       import Phoenix.Component
+      import Plug.CSRFProtection, only: [get_csrf_token: 0]
 
       unquote(verified_routes())
     end

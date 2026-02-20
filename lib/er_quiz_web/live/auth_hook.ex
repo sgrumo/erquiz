@@ -17,8 +17,8 @@ defmodule ErQuizWeb.Live.AuthHook do
       _ ->
         {:halt,
          socket
-         |> put_flash(:error, "Unauthorized")
-         |> redirect(to: "/health")}
+         |> put_flash(:error, "Please sign in to access the admin area")
+         |> redirect(to: "/admin/login")}
     end
   end
 

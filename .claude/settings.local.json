@@ -10,7 +10,10 @@
       "WebFetch(domain:hexdocs.pm)",
       "WebFetch(domain:github.com)",
       "Bash(mix ecto.gen.migration:*)",
-      "Bash(mix format:*)"
+      "Bash(mix format:*)",
+      "Bash(mix assets.build:*)",
+      "Bash(echo:*)",
+      "Bash(mix run:*)"
     ]
   }
 }

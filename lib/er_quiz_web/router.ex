@@ -5,6 +5,15 @@ defmodule ErQuizWeb.Router do
     plug :accepts, ["json"]
   end
 
+  pipeline :browser do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {ErQuizWeb.Layouts, :root}
+    plug :protect_from_forgery
+    plug :put_secure_browser_headers
+  end
+
   pipeline :authenticated do
     plug ErQuizWeb.Plugs.RequireAuth
   end
@@ -32,11 +41,24 @@ defmodule ErQuizWeb.Router do
     post "/quizzes/:quiz_id/room", RoomController, :create
   end
 
+  # Admin login/logout (unauthenticated)
+  scope "/admin", ErQuizWeb.Admin do
+    pipe_through :browser
+
+    get "/login", SessionController, :new
+    post "/session", SessionController, :create
+    delete "/session", SessionController, :delete
+  end
+
   # Admin LiveView (authenticated via session)
-  live_session :admin,
-    on_mount: [ErQuizWeb.Live.AuthHook],
-    root_layout: {ErQuizWeb.Layouts, :root} do
-    live "/rooms/:room_id", ErQuizWeb.RoomLive
+  scope "/admin" do
+    pipe_through :browser
+
+    live_session :admin,
+      on_mount: [ErQuizWeb.Live.AuthHook] do
+      live "/", ErQuizWeb.Admin.DashboardLive, :index
+      live "/rooms/:room_id", ErQuizWeb.RoomLive
+    end
   end
 
   # Superadmin API endpoints

@@ -24,7 +24,9 @@ config :er_quiz, ErQuizWeb.Endpoint,
   code_reloader: true,
   debug_errors: true,
   secret_key_base: "KNjRD2JhFtLngYt/jLotaF4wtHPlXRL7E3ahopts5MijZtv50u9Y7qIbsxrQdxoY",
-  watchers: []
+  watchers: [
+    esbuild: {Esbuild, :install_and_run, [:default, ~w(--sourcemap=inline --watch)]}
+  ]
 
 # ## SSL Support
 #
@@ -53,7 +55,9 @@ config :er_quiz, ErQuizWeb.Endpoint,
 config :er_quiz, dev_routes: true
 
 # Firebase Authentication
-config :er_quiz, firebase_project_id: System.get_env("FIREBASE_PROJECT_ID", "er-quiz-dev")
+config :er_quiz,
+  firebase_project_id: System.get_env("FIREBASE_PROJECT_ID", "er-quiz-dev"),
+  firebase_api_key: System.get_env("FIREBASE_API_KEY", "dev-api-key")
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :console, format: "[$level] $message\n"

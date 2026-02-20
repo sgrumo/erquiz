@@ -30,6 +30,15 @@ if config_env() == :prod do
 
   config :er_quiz, firebase_project_id: firebase_project_id
 
+  firebase_api_key =
+    System.get_env("FIREBASE_API_KEY") ||
+      raise """
+      environment variable FIREBASE_API_KEY is missing.
+      Set it to your Firebase Web API key.
+      """
+
+  config :er_quiz, firebase_api_key: firebase_api_key
+
   superadmin_uids =
     case System.get_env("SUPERADMIN_UIDS") do
       nil -> []

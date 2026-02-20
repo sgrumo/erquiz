@@ -59,7 +59,10 @@ defmodule ErQuiz.Auth.FirebaseKeyStore do
     ssl_opts = [
       verify: :verify_peer,
       cacerts: :public_key.cacerts_get(),
-      depth: 3
+      depth: 3,
+      customize_hostname_check: [
+        match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+      ]
     ]
 
     http_opts = [ssl: ssl_opts]
@@ -91,8 +94,8 @@ defmodule ErQuiz.Auth.FirebaseKeyStore do
         |> elem(7)
         |> elem(2)
 
-      jwk = JOSE.JWK.from_key(public_key)
-      {kid, jwk}
+      {_module, jwk_map} = public_key |> JOSE.JWK.from_key() |> JOSE.JWK.to_map()
+      {kid, jwk_map}
     end)
   end
 

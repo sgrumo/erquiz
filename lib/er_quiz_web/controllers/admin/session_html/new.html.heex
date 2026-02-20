@@ -1,0 +1,129 @@
+<div class="auth-card">
+  <h1>ErQuiz Admin</h1>
+
+  <%= if Phoenix.Flash.get(@flash, :error) do %>
+    <div role="alert" class="flash-error">
+      {Phoenix.Flash.get(@flash, :error)}
+    </div>
+  <% end %>
+
+  <%= if Phoenix.Flash.get(@flash, :info) do %>
+    <div role="status" class="flash-info">
+      {Phoenix.Flash.get(@flash, :info)}
+    </div>
+  <% end %>
+
+  <div id="auth-error" class="error-msg" role="alert" aria-live="polite" style="display:none;margin-bottom:1rem;">
+  </div>
+
+  <form id="email-form">
+    <div class="field">
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" autocomplete="email" required />
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" required />
+    </div>
+    <button type="submit" id="email-btn" class="btn btn-primary btn-full">Sign in</button>
+  </form>
+
+  <div class="divider">or</div>
+
+  <button id="google-btn" class="btn btn-secondary btn-full" type="button">
+    Sign in with Google
+  </button>
+
+  <p style="margin-top:1.5rem;text-align:center;font-size:0.875rem;">
+    Don't have an account?
+    <a href="#" id="signup-link">Sign up with email</a>
+  </p>
+</div>
+
+<form id="session-form" action="/admin/session" method="post" style="display:none;">
+  <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+  <input type="hidden" name="token" id="firebase-token" />
+</form>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+  import {
+    getAuth,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    signInWithPopup,
+    GoogleAuthProvider
+  } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "<%= @firebase_api_key %>",
+    authDomain: "<%= @firebase_project_id %>.firebaseapp.com",
+    projectId: "<%= @firebase_project_id %>"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+
+  const errorEl = document.getElementById("auth-error");
+  const sessionForm = document.getElementById("session-form");
+  const tokenInput = document.getElementById("firebase-token");
+
+  function showError(msg) {
+    errorEl.textContent = msg;
+    errorEl.style.display = "block";
+  }
+
+  function clearError() {
+    errorEl.textContent = "";
+    errorEl.style.display = "none";
+  }
+
+  async function submitToken(user) {
+    const idToken = await user.getIdToken();
+    tokenInput.value = idToken;
+    sessionForm.submit();
+  }
+
+  let isSignup = false;
+
+  document.getElementById("signup-link").addEventListener("click", function (e) {
+    e.preventDefault();
+    isSignup = !isSignup;
+    const btn = document.getElementById("email-btn");
+    const link = document.getElementById("signup-link");
+    if (isSignup) {
+      btn.textContent = "Create account";
+      link.textContent = "Sign in instead";
+    } else {
+      btn.textContent = "Sign in";
+      link.textContent = "Sign up with email";
+    }
+  });
+
+  document.getElementById("email-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    clearError();
+    const email = document.getElementById("email").value;
+    const password = document.getElementById("password").value;
+
+    try {
+      const cred = isSignup
+        ? await createUserWithEmailAndPassword(auth, email, password)
+        : await signInWithEmailAndPassword(auth, email, password);
+      await submitToken(cred.user);
+    } catch (err) {
+      showError(err.message);
+    }
+  });
+
+  document.getElementById("google-btn").addEventListener("click", async function () {
+    clearError();
+    try {
+      const cred = await signInWithPopup(auth, provider);
+      await submitToken(cred.user);
+    } catch (err) {
+      showError(err.message);
+    }
+  });
+</script>
