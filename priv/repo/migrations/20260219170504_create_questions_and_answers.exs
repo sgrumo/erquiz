@@ -22,6 +22,7 @@ defmodule ErQuiz.Repo.Migrations.CreateQuestionsAndAnswers do
       add :text, :text, null: false
       add :is_correct, :boolean, null: false, default: false
       add :position, :integer, null: false, default: 0
+
       add :question_id, references(:questions, type: :binary_id, on_delete: :delete_all),
         null: false
 

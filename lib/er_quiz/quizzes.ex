@@ -31,7 +31,8 @@ defmodule ErQuiz.Quizzes do
     end
   end
 
-  @spec create_quiz(User.t(), map()) :: {:ok, Quiz.t()} | ErQuiz.Errors.t() | ErQuiz.Errors.t(map())
+  @spec create_quiz(User.t(), map()) ::
+          {:ok, Quiz.t()} | ErQuiz.Errors.t() | ErQuiz.Errors.t(map())
   def create_quiz(%User{id: user_id}, attrs) do
     %Quiz{user_id: user_id}
     |> Quiz.changeset(attrs)
@@ -39,7 +40,8 @@ defmodule ErQuiz.Quizzes do
     |> handle_changeset_error()
   end
 
-  @spec update_quiz(Quiz.t(), map()) :: {:ok, Quiz.t()} | ErQuiz.Errors.t() | ErQuiz.Errors.t(map())
+  @spec update_quiz(Quiz.t(), map()) ::
+          {:ok, Quiz.t()} | ErQuiz.Errors.t() | ErQuiz.Errors.t(map())
   def update_quiz(%Quiz{} = quiz, attrs) do
     quiz
     |> Repo.preload(questions: :answers)
@@ -109,7 +111,9 @@ defmodule ErQuiz.Quizzes do
   defp preload_answers({:ok, question}), do: {:ok, Repo.preload(question, :answers)}
   defp preload_answers(error), do: error
 
-  defp preload_questions({:ok, quiz}), do: {:ok, Repo.preload(quiz, [questions: :answers], force: true)}
+  defp preload_questions({:ok, quiz}),
+    do: {:ok, Repo.preload(quiz, [questions: :answers], force: true)}
+
   defp preload_questions(error), do: error
 
   # --- Shared helpers ---

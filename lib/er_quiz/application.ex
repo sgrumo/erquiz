@@ -17,6 +17,8 @@ defmodule ErQuiz.Application do
         [
           {DNSCluster, query: Application.get_env(:er_quiz, :dns_cluster_query) || :ignore},
           {Phoenix.PubSub, name: ErQuiz.PubSub},
+          {Registry, keys: :unique, name: ErQuiz.Rooms.Registry},
+          ErQuiz.Rooms.RoomSupervisor,
           ErQuizWeb.Endpoint
         ]
 
@@ -66,6 +68,16 @@ defmodule ErQuiz.Application do
           description: "DB query time distribution",
           unit: {:native, :millisecond},
           reporter_options: [buckets: [0, 50, 100, 500, 1000]]
+        ),
+
+        # Room Metrics
+        counter("er_quiz.rooms.join.count",
+          description: "Room joins",
+          ui_options: [unit: " joins"]
+        ),
+        counter("er_quiz.rooms.leave.count",
+          description: "Room leaves",
+          ui_options: [unit: " leaves"]
         ),
 
         # VM Metrics

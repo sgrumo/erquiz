@@ -2,7 +2,9 @@ defmodule ErQuizWeb.Health.Router do
   use ErQuizWeb, :router
 
   scope "/" do
-    forward("/", PlugCheckup,
+    forward(
+      "/",
+      PlugCheckup,
       PlugCheckup.Options.new(
         json_encoder: Jason,
         checks: [

@@ -9,7 +9,8 @@
       "Bash(mix credo:*)",
       "WebFetch(domain:hexdocs.pm)",
       "WebFetch(domain:github.com)",
-      "Bash(mix ecto.gen.migration:*)"
+      "Bash(mix ecto.gen.migration:*)",
+      "Bash(mix format:*)"
     ]
   }
 }

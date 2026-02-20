@@ -47,7 +47,17 @@ mix ecto.reset         # Drop + recreate + migrate + seed
 - **`lib/er_quiz_web/health/`** — Health check domain (checks + router → `/health`)
 - **`lib/er_quiz_web/metrics/`** — Metrics domain (router → `/metrics`)
 
-OTP supervision tree: Telemetry → Repo → TelemetryUI → FirebaseKeyStore (if enabled) → DNSCluster → PubSub → Endpoint
+- **`lib/er_quiz/rooms.ex`** — Rooms context (open_room, close_room, get_room_state, room_exists?)
+- **`lib/er_quiz/rooms/room_server.ex`** — GenServer per quiz room. State: room_id, quiz_id, admin_id, players map, max_players (2–50), banned set. First joiner becomes admin. Registered via `ErQuiz.Rooms.Registry`, broadcasts to PubSub `room:{room_id}`.
+- **`lib/er_quiz/rooms/room_supervisor.ex`** — DynamicSupervisor for room GenServer processes
+- **`lib/er_quiz_web/controllers/room_controller.ex`** — `POST /api/quizzes/:quiz_id/room` opens a room (authenticated, verifies quiz ownership)
+- **`lib/er_quiz_web/channels/room_socket.ex`** — Socket at `/room` (no auth required for players, generates player_id on connect)
+- **`lib/er_quiz_web/channels/room_channel.ex`** — Channel `room:{room_id}`. Allowed messages: `admin:ban_player`, `admin:update_max_players`. Unknown messages rejected via guard.
+- **`lib/er_quiz_web/live/room_live.ex`** — Admin LiveView at `/rooms/:room_id` for monitoring players in real time
+- **`lib/er_quiz_web/live/auth_hook.ex`** — LiveView `on_mount` hook for session-based auth
+- **`lib/er_quiz_web/components/layouts.ex`** — Layout components for LiveView (root + app templates)
+
+OTP supervision tree: Telemetry → Repo → TelemetryUI → FirebaseKeyStore (if enabled) → DNSCluster → PubSub → Registry (Rooms) → RoomSupervisor → Endpoint
 
 ## Naming Convention
 
@@ -68,7 +78,7 @@ OTP supervision tree: Telemetry → Repo → TelemetryUI → FirebaseKeyStore (i
 - Controller JSON responses wrap data in `%{data: ...}` structure
 - Authenticated API routes use the `:authenticated` pipeline which runs `ErQuizWeb.Plugs.RequireAuth`
 - Token verification is swappable via `:token_verifier` config (defaults to `ErQuiz.Auth.Token`, set to `ErQuiz.Auth.TokenMock` in test)
-- Tests mirror source structure; use `ErQuiz.DataCase` for DB tests and `ErQuizWeb.ConnCase` for HTTP tests
+- Tests mirror source structure; use `ErQuiz.DataCase` for DB tests, `ErQuizWeb.ConnCase` for HTTP tests, and `ErQuizWeb.ChannelCase` for channel tests
 - Test DB uses Ecto SQL Sandbox for async test isolation
 - Code formatting rules import Phoenix, Ecto, and Ecto.Migration formatters
 
@@ -94,6 +104,19 @@ Superadmins are identified by Firebase UID via the `SUPERADMIN_UIDS` env variabl
 - **`User.superadmin?/1`** — pattern-match helper to check role
 - Test config sets `superadmin_uids: ["firebase-superadmin-uid"]`; use `authenticate_superadmin(conn)` helper
 
+## Quiz Rooms
+
+Quiz rooms are real-time sessions where players join via WebSocket channels. Each room is an independent GenServer process managed by a DynamicSupervisor.
+
+**Architecture:** REST `POST /api/quizzes/:quiz_id/room` → DynamicSupervisor starts RoomServer → Players connect via Channel `room:{room_id}` → Admin monitors via LiveView `/rooms/:room_id}`
+
+- **Opening a room:** Authenticated quiz owner calls `POST /api/quizzes/:quiz_id/room` with `max_players` (2–50, default 10). Returns `room_id`.
+- **First joiner becomes admin.** Admin is not counted toward max_players limit.
+- **Channel messages:** Listed in `@allowed_messages` in `RoomChannel`. Guard rejects unknown messages. Current messages: `admin:ban_player`, `admin:update_max_players`.
+- **PubSub:** Room state changes broadcast to `room:{room_id}` topic. Events: `{:room_state_updated, state}`, `{:player_banned, player_id}`.
+- **Telemetry:** Room join/leave events emitted via `:telemetry.execute/3` at `[:er_quiz, :rooms, :join]` and `[:er_quiz, :rooms, :leave]`.
+- **Players don't need authentication** — they connect via the `/room` socket with an optional `name` param.
+
 ## Testing
 
 - **ExUnit** as test framework, **ExCoveralls** for coverage (`mix coveralls.html` for HTML report)
@@ -106,7 +129,7 @@ Superadmins are identified by Firebase UID via the `SUPERADMIN_UIDS` env variabl
 
 **Credo** (`.credo.exs`) — strict mode with plugins:
 - **credo_envvar** — warns about compile-time environment variables
-- **credo_naming** — module naming conventions (controllers dirs excluded from filename check)
+- **credo_naming** — module naming conventions (controllers, live, components dirs excluded from filename check)
 - **excellent_migrations** — migration safety checks
 - **Readability.Specs** enabled — flags missing `@spec` on public functions
 
@@ -118,7 +141,7 @@ Superadmins are identified by Firebase UID via the `SUPERADMIN_UIDS` env variabl
 
 ## Metrics Dashboard
 
-TelemetryUI dashboard at `/metrics` tracks Phoenix request counts/durations, DB query times, and VM memory. Configuration lives in `lib/er_quiz/application.ex`. Disabled in test environment.
+TelemetryUI dashboard at `/metrics` tracks Phoenix request counts/durations, DB query times, room join/leave counts, and VM memory. Configuration lives in `lib/er_quiz/application.ex`. Disabled in test environment.
 
 ## Bruno API Collection
 
@@ -130,6 +153,7 @@ Bruno collection lives in `ErQuiz/` at the project root. **Every time an endpoin
   - `ErQuiz/Health/` — health check requests
   - `ErQuiz/Quizzes/` — quiz CRUD requests (authenticated)
   - `ErQuiz/Quizzes/Questions/` — question CRUD requests with nested answers (authenticated)
+  - `ErQuiz/Rooms/` — room management requests (authenticated)
   - `ErQuiz/Admin/Users/` — superadmin user management requests
 - Authenticated endpoints use `{{token}}` header; superadmin endpoints use `{{adminToken}}`
 - Path parameters use Bruno's `:param` syntax with `params:path` block

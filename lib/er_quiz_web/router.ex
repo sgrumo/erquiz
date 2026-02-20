@@ -28,6 +28,15 @@ defmodule ErQuizWeb.Router do
     resources "/quizzes", QuizController, only: [:index, :show, :create, :update, :delete] do
       resources "/questions", QuestionController, only: [:index, :show, :create, :update, :delete]
     end
+
+    post "/quizzes/:quiz_id/room", RoomController, :create
+  end
+
+  # Admin LiveView (authenticated via session)
+  live_session :admin,
+    on_mount: [ErQuizWeb.Live.AuthHook],
+    root_layout: {ErQuizWeb.Layouts, :root} do
+    live "/rooms/:room_id", ErQuizWeb.RoomLive
   end
 
   # Superadmin API endpoints

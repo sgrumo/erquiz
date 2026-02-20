@@ -1,0 +1,26 @@
+meta {
+  name: Open Room
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/quizzes/:quiz_id/room
+  body: json
+  auth: none
+}
+
+params:path {
+  quiz_id:
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "max_players": 10
+  }
+}

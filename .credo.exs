@@ -23,7 +23,8 @@ alias Credo.Check.Refactor.ABCSize
           {Credo.Check.Consistency.TabsOrSpaces, []},
 
           # Design Checks
-          {Credo.Check.Design.AliasUsage, [if_nested_deeper_than: 1, if_called_more_often_than: 2]},
+          {Credo.Check.Design.AliasUsage,
+           [if_nested_deeper_than: 1, if_called_more_often_than: 2]},
           {Credo.Check.Design.TagTODO, []},
           {Credo.Check.Design.TagFIXME, []},
 
@@ -87,8 +88,22 @@ alias Credo.Check.Refactor.ABCSize
              ~r/^Utils?$/i
            ]},
           {CredoNaming.Check.Consistency.ModuleFilename,
-           excluded_paths: ["config", "mix.exs", "priv", "test/support", "lib/er_quiz_web/controllers", "test/er_quiz_web/controllers"],
-           acronyms: [{"ErQuiz", "er_quiz"}, {"ErQuizWeb", "er_quiz_web"}, {"ErQuizGraphQL", "er_quiz_graphql"}, {"GraphQL", "graphql"}]},
+           excluded_paths: [
+             "config",
+             "mix.exs",
+             "priv",
+             "test/support",
+             "lib/er_quiz_web/controllers",
+             "test/er_quiz_web/controllers",
+             "lib/er_quiz_web/live",
+             "lib/er_quiz_web/components"
+           ],
+           acronyms: [
+             {"ErQuiz", "er_quiz"},
+             {"ErQuizWeb", "er_quiz_web"},
+             {"ErQuizGraphQL", "er_quiz_graphql"},
+             {"GraphQL", "graphql"}
+           ]},
 
           # Database
           {ExcellentMigrations.CredoCheck.MigrationsSafety, []},
