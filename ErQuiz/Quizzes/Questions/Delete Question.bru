@@ -1,0 +1,20 @@
+meta {
+  name: Delete Question
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/api/quizzes/:quiz_id/questions/:id
+  body: none
+  auth: none
+}
+
+params:path {
+  quiz_id:
+  id:
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}

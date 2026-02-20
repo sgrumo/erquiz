@@ -5,6 +5,7 @@ defmodule ErQuiz.Quizzes.Quiz do
   import Ecto.Changeset
 
   alias ErQuiz.Accounts.User
+  alias ErQuiz.Quizzes.Question
 
   @type t :: %__MODULE__{
           id: Ecto.UUID.t() | nil,
@@ -25,6 +26,8 @@ defmodule ErQuiz.Quizzes.Quiz do
 
     belongs_to :user, User
 
+    has_many :questions, Question, on_replace: :delete
+
     timestamps(type: :utc_datetime)
   end
 
@@ -33,5 +36,6 @@ defmodule ErQuiz.Quizzes.Quiz do
     quiz
     |> cast(attrs, [:title, :description])
     |> validate_required([:title])
+    |> cast_assoc(:questions, with: &Question.changeset/2)
   end
 end

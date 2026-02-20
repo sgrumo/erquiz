@@ -23,7 +23,26 @@ body:json {
   {
     "quiz": {
       "title": "Updated Quiz Title",
-      "description": "Updated description"
+      "description": "Updated description",
+      "questions": [
+        {
+          "text": "What is 2+2?",
+          "position": 0,
+          "answers": [
+            {"text": "4", "is_correct": true, "position": 0},
+            {"text": "5", "is_correct": false, "position": 1}
+          ]
+        },
+        {
+          "id": "existing-question-id",
+          "text": "Updated question text",
+          "position": 1,
+          "answers": [
+            {"text": "Yes", "is_correct": true, "position": 0},
+            {"text": "No", "is_correct": false, "position": 1}
+          ]
+        }
+      ]
     }
   }
 }

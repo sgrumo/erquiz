@@ -1,0 +1,19 @@
+meta {
+  name: List Questions
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/quizzes/:quiz_id/questions
+  body: none
+  auth: none
+}
+
+params:path {
+  quiz_id:
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}

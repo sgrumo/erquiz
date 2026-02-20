@@ -1,0 +1,33 @@
+meta {
+  name: Update Question
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/quizzes/:quiz_id/questions/:id
+  body: json
+  auth: none
+}
+
+params:path {
+  quiz_id:
+  id:
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "question": {
+      "text": "Updated question text?",
+      "answers": [
+        {"text": "Answer A", "is_correct": true, "position": 0},
+        {"text": "Answer B", "is_correct": false, "position": 1}
+      ]
+    }
+  }
+}

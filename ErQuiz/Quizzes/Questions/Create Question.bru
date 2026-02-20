@@ -1,0 +1,34 @@
+meta {
+  name: Create Question
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/quizzes/:quiz_id/questions
+  body: json
+  auth: none
+}
+
+params:path {
+  quiz_id:
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "question": {
+      "text": "What is the capital of France?",
+      "position": 0,
+      "answers": [
+        {"text": "Paris", "is_correct": true, "position": 0},
+        {"text": "London", "is_correct": false, "position": 1},
+        {"text": "Berlin", "is_correct": false, "position": 2}
+      ]
+    }
+  }
+}

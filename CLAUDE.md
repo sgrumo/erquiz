@@ -35,9 +35,12 @@ mix ecto.reset         # Drop + recreate + migrate + seed
 - **`lib/er_quiz/auth/`** — Firebase JWT authentication (key store, token verification)
 - **`lib/er_quiz/accounts.ex`** — User accounts context
 - **`lib/er_quiz/accounts/user.ex`** — User schema (firebase_uid, email, name, role)
-- **`lib/er_quiz/quizzes.ex`** — Quizzes context (CRUD scoped to user)
-- **`lib/er_quiz/quizzes/quiz.ex`** — Quiz schema (title, description, belongs_to user)
+- **`lib/er_quiz/quizzes.ex`** — Quizzes context (quiz + question CRUD, all scoped to user)
+- **`lib/er_quiz/quizzes/quiz.ex`** — Quiz schema (title, description, has_many questions, belongs_to user)
+- **`lib/er_quiz/quizzes/question.ex`** — Question schema (text, type, position, has_many answers, belongs_to quiz). Type field for future question types (default: "multiple_choice"). Validates 2–6 answers for multiple choice.
+- **`lib/er_quiz/quizzes/answer.ex`** — Answer schema (text, is_correct, position, belongs_to question)
 - **`lib/er_quiz_web/controllers/quiz_controller.ex`** — Quiz CRUD controller (authenticated)
+- **`lib/er_quiz_web/controllers/question_controller.ex`** — Question CRUD controller, nested under quiz (`/api/quizzes/:quiz_id/questions`)
 - **`lib/er_quiz_web/plugs/`** — Router plugs (RequireAuth for JWT, RequireSuperadmin for admin access)
 - **`lib/er_quiz_web/controllers/admin/`** — Superadmin controllers (user management)
 - **`lib/er_quiz_web/router.ex`** — Main router, forwards to domain-specific sub-routers
@@ -126,6 +129,7 @@ Bruno collection lives in `ErQuiz/` at the project root. **Every time an endpoin
 - Requests organized by domain folders mirroring the API structure:
   - `ErQuiz/Health/` — health check requests
   - `ErQuiz/Quizzes/` — quiz CRUD requests (authenticated)
+  - `ErQuiz/Quizzes/Questions/` — question CRUD requests with nested answers (authenticated)
   - `ErQuiz/Admin/Users/` — superadmin user management requests
 - Authenticated endpoints use `{{token}}` header; superadmin endpoints use `{{adminToken}}`
 - Path parameters use Bruno's `:param` syntax with `params:path` block

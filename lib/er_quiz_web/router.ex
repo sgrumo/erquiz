@@ -25,7 +25,9 @@ defmodule ErQuizWeb.Router do
   scope "/api", ErQuizWeb do
     pipe_through [:api, :authenticated]
 
-    resources "/quizzes", QuizController, only: [:index, :show, :create, :update, :delete]
+    resources "/quizzes", QuizController, only: [:index, :show, :create, :update, :delete] do
+      resources "/questions", QuestionController, only: [:index, :show, :create, :update, :delete]
+    end
   end
 
   # Superadmin API endpoints

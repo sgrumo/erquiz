@@ -45,13 +45,37 @@ defmodule ErQuizWeb.QuizController do
   end
 
   defp quiz_json(quiz) do
-    %{
+    base = %{
       id: quiz.id,
       title: quiz.title,
       description: quiz.description,
       user_id: quiz.user_id,
       inserted_at: quiz.inserted_at,
       updated_at: quiz.updated_at
+    }
+
+    case quiz.questions do
+      %Ecto.Association.NotLoaded{} -> base
+      questions -> Map.put(base, :questions, Enum.map(questions, &question_json/1))
+    end
+  end
+
+  defp question_json(question) do
+    %{
+      id: question.id,
+      text: question.text,
+      type: question.type,
+      position: question.position,
+      answers: Enum.map(question.answers, &answer_json/1)
+    }
+  end
+
+  defp answer_json(answer) do
+    %{
+      id: answer.id,
+      text: answer.text,
+      is_correct: answer.is_correct,
+      position: answer.position
     }
   end
 end

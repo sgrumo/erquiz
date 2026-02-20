@@ -18,6 +18,24 @@ defmodule ErQuiz.Factory do
     }
   end
 
+  def question_factory do
+    %ErQuiz.Quizzes.Question{
+      text: sequence(:question_text, &"Question #{&1}?"),
+      type: "multiple_choice",
+      position: 0,
+      quiz: build(:quiz)
+    }
+  end
+
+  def answer_factory do
+    %ErQuiz.Quizzes.Answer{
+      text: sequence(:answer_text, &"Answer #{&1}"),
+      is_correct: false,
+      position: 0,
+      question: build(:question)
+    }
+  end
+
   def superadmin_factory do
     %ErQuiz.Accounts.User{
       firebase_uid: "firebase-admin-#{sequence(:firebase_admin_uid, &to_string/1)}",
