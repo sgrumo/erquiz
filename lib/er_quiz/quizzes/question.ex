@@ -41,6 +41,7 @@ defmodule ErQuiz.Quizzes.Question do
     |> validate_required([:text])
     |> cast_assoc(:answers, with: &Answer.changeset/2)
     |> validate_answer_count()
+    |> validate_correct_answer()
   end
 
   defp validate_answer_count(changeset) do
@@ -59,6 +60,16 @@ defmodule ErQuiz.Quizzes.Question do
 
       _ ->
         changeset
+    end
+  end
+
+  defp validate_correct_answer(changeset) do
+    answers = get_field(changeset, :answers) || []
+
+    if answers != [] and not Enum.any?(answers, & &1.is_correct) do
+      add_error(changeset, :answers, "at least one answer must be marked as correct")
+    else
+      changeset
     end
   end
 end

@@ -57,6 +57,7 @@ defmodule ErQuizWeb.Router do
     live_session :admin,
       on_mount: [ErQuizWeb.Live.AuthHook] do
       live "/", ErQuizWeb.Admin.DashboardLive, :index
+      live "/quizzes/:id", ErQuizWeb.Admin.QuizLive, :show
       live "/rooms/:room_id", ErQuizWeb.RoomLive
     end
   end

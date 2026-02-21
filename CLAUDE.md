@@ -56,7 +56,8 @@ mix ecto.reset         # Drop + recreate + migrate + seed
 - **`lib/er_quiz_web/channels/room_socket.ex`** — Socket at `/room` (no auth required for players, generates player_id on connect)
 - **`lib/er_quiz_web/channels/room_channel.ex`** — Channel `room:{room_id}`. Allowed messages: `admin:ban_player`, `admin:update_max_players`. Unknown messages rejected via guard.
 - **`lib/er_quiz_web/live/room_live.ex`** — Admin LiveView at `/admin/rooms/:room_id` for monitoring players in real time
-- **`lib/er_quiz_web/live/admin/dashboard_live.ex`** — Admin dashboard LiveView at `/admin`
+- **`lib/er_quiz_web/live/admin/dashboard_live.ex`** — Admin dashboard LiveView at `/admin` — lists user's quizzes, inline form to create new quizzes
+- **`lib/er_quiz_web/live/admin/quiz_live.ex`** — Admin LiveView at `/admin/quizzes/:id` — quiz detail with question list, add questions with dynamic answer fields
 - **`lib/er_quiz_web/live/auth_hook.ex`** — LiveView `on_mount` hook for session-based auth (redirects to `/admin/login` on failure)
 - **`lib/er_quiz_web/controllers/admin/session_controller.ex`** — Login/logout controller (receives Firebase token, stores in session)
 - **`lib/er_quiz_web/controllers/admin/session_html/new.html.heex`** — Login page with email/password and Google Auth via Firebase JS SDK (CDN)
