@@ -3,18 +3,21 @@ defmodule ErQuizWeb.Admin.DashboardLive do
 
   use ErQuizWeb, :live_view
 
-  alias ErQuiz.Quizzes
+  alias ErQuiz.{Quizzes, Rooms}
   alias ErQuiz.Quizzes.Quiz
 
   @impl true
   @spec mount(map(), map(), Phoenix.LiveView.Socket.t()) :: {:ok, Phoenix.LiveView.Socket.t()}
   def mount(_params, _session, socket) do
-    quizzes = Quizzes.list_quizzes_for_user(socket.assigns.current_user.id)
+    user_id = socket.assigns.current_user.id
+    quizzes = Quizzes.list_quizzes_for_user(user_id)
+    active_room = Rooms.find_active_room(user_id)
 
     {:ok,
      assign(socket,
        page_title: "Dashboard",
        quizzes: quizzes,
+       active_room: active_room,
        show_form: false,
        form: to_form(Quiz.changeset(%Quiz{}, %{}))
      )}
@@ -83,6 +86,15 @@ defmodule ErQuizWeb.Admin.DashboardLive do
     <div class="container">
       <h1>Dashboard</h1>
       <p>Welcome, {@current_user.name || @current_user.email}.</p>
+
+      <div :if={match?({:ok, _}, @active_room)} style="background:#fff8e1;padding:1rem 1.5rem;border-radius:8px;border:1px solid #ffe082;margin-top:1rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-weight:600;">You have an active quiz room</span>
+          <a href={~p"/admin/rooms/#{elem(@active_room, 1)}"} class="btn btn-primary" style="padding:0.3rem 1rem;font-size:0.9rem;text-decoration:none;">
+            Go to Room
+          </a>
+        </div>
+      </div>
 
       <div style="margin-top:2rem;">
         <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;">

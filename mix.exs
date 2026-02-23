@@ -60,6 +60,7 @@ defmodule ErQuiz.MixProject do
       {:dns_cluster, "~> 0.1.1"},
       {:phoenix_live_view, "~> 1.0"},
       {:bandit, "~> 1.5"},
+      {:eqrcode, "~> 0.2"},
       {:esbuild, "~> 0.8", runtime: Mix.env() == :dev},
       {:telemetry_ui, "~> 5.0"},
       {:corsica, "~> 2.1"},

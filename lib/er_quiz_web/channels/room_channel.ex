@@ -2,15 +2,12 @@ defmodule ErQuizWeb.Channels.RoomChannel do
   @moduledoc """
   Channel for real-time quiz room interaction.
 
-  Players join via `room:{room_id}`. The first player to join becomes admin.
-  Admin can ban players and update max_players.
+  Players join via `room:{room_id}` as pending. Admin manages via LiveView.
   """
 
   use ErQuizWeb, :channel
 
   alias ErQuiz.Rooms.RoomServer
-
-  @allowed_messages ~w(admin:ban_player admin:update_max_players)
 
   @impl true
   @spec join(String.t(), map(), Phoenix.Socket.t()) ::
@@ -34,12 +31,7 @@ defmodule ErQuizWeb.Channels.RoomChannel do
 
   @impl true
   @spec handle_in(String.t(), map(), Phoenix.Socket.t()) ::
-          {:reply, {:ok, map()} | {:error, map()}, Phoenix.Socket.t()}
-          | {:noreply, Phoenix.Socket.t()}
-  def handle_in(event, payload, socket) when event in @allowed_messages do
-    handle_message(event, payload, socket)
-  end
-
+          {:reply, {:error, map()}, Phoenix.Socket.t()}
   def handle_in(_event, _payload, socket) do
     {:reply, {:error, %{reason: "unknown_message"}}, socket}
   end
@@ -51,6 +43,14 @@ defmodule ErQuizWeb.Channels.RoomChannel do
     {:noreply, socket}
   end
 
+  def handle_info({:player_accepted, player_id}, socket) do
+    if socket.assigns.player_id == player_id do
+      push(socket, "room:you_were_accepted", %{})
+    end
+
+    {:noreply, socket}
+  end
+
   def handle_info({:player_banned, player_id}, socket) do
     if socket.assigns.player_id == player_id do
       push(socket, "room:you_were_banned", %{})
@@ -58,6 +58,10 @@ defmodule ErQuizWeb.Channels.RoomChannel do
 
     {:noreply, socket}
   end
+
+  def handle_info({:game_state_updated, _data}, socket), do: {:noreply, socket}
+  def handle_info({:answer_count_updated, _count}, socket), do: {:noreply, socket}
+  def handle_info({:answer_acknowledged, _id}, socket), do: {:noreply, socket}
 
   @impl true
   @spec terminate(term(), Phoenix.Socket.t()) :: :ok
@@ -71,29 +75,10 @@ defmodule ErQuizWeb.Channels.RoomChannel do
 
   # --- Private ---
 
-  defp handle_message("admin:ban_player", %{"player_id" => player_id}, socket) do
-    case RoomServer.ban_player(socket.assigns.room_id, socket.assigns.player_id, player_id) do
-      {:ok, state} -> {:reply, {:ok, state_to_response(state)}, socket}
-      {:error, reason} -> {:reply, {:error, %{reason: to_string(reason)}}, socket}
-    end
-  end
-
-  defp handle_message("admin:update_max_players", %{"max_players" => max}, socket) do
-    case RoomServer.update_max_players(socket.assigns.room_id, socket.assigns.player_id, max) do
-      {:ok, state} -> {:reply, {:ok, state_to_response(state)}, socket}
-      {:error, reason} -> {:reply, {:error, %{reason: to_string(reason)}}, socket}
-    end
-  end
-
-  defp handle_message(_event, _payload, socket) do
-    {:reply, {:error, %{reason: "invalid_payload"}}, socket}
-  end
-
   defp state_to_response(state) do
     %{
       room_id: state.room_id,
       quiz_id: state.quiz_id,
-      admin_id: state.admin_id,
       max_players: state.max_players,
       players:
         Enum.map(state.players, fn {id, player} ->

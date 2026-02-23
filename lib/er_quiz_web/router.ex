@@ -57,8 +57,22 @@ defmodule ErQuizWeb.Router do
     live_session :admin,
       on_mount: [ErQuizWeb.Live.AuthHook] do
       live "/", ErQuizWeb.Admin.DashboardLive, :index
-      live "/quizzes/:id", ErQuizWeb.Admin.QuizLive, :show
+      live "/quizzes/:id", ErQuizWeb.Admin.QuizLive, :detail
+      live "/quizzes/:id/questions", ErQuizWeb.Admin.QuizLive, :questions
       live "/rooms/:room_id", ErQuizWeb.RoomLive
+    end
+  end
+
+  # Public pages (player join + room display)
+  scope "/" do
+    pipe_through :browser
+
+    live_session :player do
+      live "/play/:room_id", ErQuizWeb.Play.RoomLive
+    end
+
+    live_session :display do
+      live "/rooms/:room_id", ErQuizWeb.Display.RoomLive
     end
   end
 

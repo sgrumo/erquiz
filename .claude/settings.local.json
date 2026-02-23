@@ -13,7 +13,8 @@
       "Bash(mix format:*)",
       "Bash(mix assets.build:*)",
       "Bash(echo:*)",
-      "Bash(mix run:*)"
+      "Bash(mix run:*)",
+      "Bash(git stash:*)"
     ]
   }
 }

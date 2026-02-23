@@ -25,8 +25,15 @@ defmodule ErQuiz.RoomsTest do
     end
 
     test "allows boundary values", %{quiz: quiz} do
-      assert {:ok, _} = Rooms.open_room(quiz, 2)
+      assert {:ok, room_id} = Rooms.open_room(quiz, 2)
+      :ok = Rooms.close_room(room_id)
+      Process.sleep(50)
       assert {:ok, _} = Rooms.open_room(quiz, 50)
+    end
+
+    test "rejects when user already has an active room", %{quiz: quiz} do
+      assert {:ok, _room_id} = Rooms.open_room(quiz, 10)
+      assert {:error, :room_already_active} = Rooms.open_room(quiz, 10)
     end
   end
 

@@ -49,15 +49,18 @@ mix ecto.reset         # Drop + recreate + migrate + seed
 - **`lib/er_quiz_web/health/`** — Health check domain (checks + router → `/health`)
 - **`lib/er_quiz_web/metrics/`** — Metrics domain (router → `/metrics`)
 
-- **`lib/er_quiz/rooms.ex`** — Rooms context (open_room, close_room, get_room_state, room_exists?)
-- **`lib/er_quiz/rooms/room_server.ex`** — GenServer per quiz room. State: room_id, quiz_id, admin_id, players map, max_players (2–50), banned set. First joiner becomes admin. Registered via `ErQuiz.Rooms.Registry`, broadcasts to PubSub `room:{room_id}`.
+- **`lib/er_quiz/rooms.ex`** — Rooms context (open_room, close_room, get_room_state, remove_player, join_player, leave_player, room_exists?)
+- **`lib/er_quiz/rooms/room_server.ex`** — GenServer per quiz room. State: room_id, quiz_id, pending map, players map, max_players (2–50), banned set, game state (phase, scores, answers, questions). Players join as pending; admin accepts or bans via LiveView. Game phases: `:lobby` → `:question` → `:reveal` → `:stats` → (next question or `:finished`). Registered via `ErQuiz.Rooms.Registry` with user_id as value. Scoring: 1000 base + up to 500 speed bonus (linearly decreasing over 30s).
 - **`lib/er_quiz/rooms/room_supervisor.ex`** — DynamicSupervisor for room GenServer processes
 - **`lib/er_quiz_web/controllers/room_controller.ex`** — `POST /api/quizzes/:quiz_id/room` opens a room (authenticated, verifies quiz ownership)
 - **`lib/er_quiz_web/channels/room_socket.ex`** — Socket at `/room` (no auth required for players, generates player_id on connect)
-- **`lib/er_quiz_web/channels/room_channel.ex`** — Channel `room:{room_id}`. Allowed messages: `admin:ban_player`, `admin:update_max_players`. Unknown messages rejected via guard.
-- **`lib/er_quiz_web/live/room_live.ex`** — Admin LiveView at `/admin/rooms/:room_id` for monitoring players in real time
+- **`lib/er_quiz_web/channels/room_channel.ex`** — Channel `room:{room_id}`. All admin messages removed (admin uses LiveView). Handles game PubSub events as no-ops.
+- **`lib/er_quiz_web/qr_code.ex`** — `ErQuizWeb.QRCode` helper, generates QR code SVGs via `eqrcode` library
+- **`lib/er_quiz_web/live/room_live.ex`** — Admin LiveView at `/admin/rooms/:room_id`. Lobby: player management (accept/ban) + QR code + "Start Game" button. Game: phase-conditional rendering with admin controls (Reveal Answer → Show Stats → Next Question → Finish). Shows question, answer progress, player answers, histogram, time metrics, leaderboard.
+- **`lib/er_quiz_web/live/display/room_live.ex`** — Public display LiveView at `/rooms/:room_id` for projecting. Lobby: QR code. Game: mirrors player view with projector-optimized layout — question text, colored answer tiles, reveal with correct highlighted, histogram + time metrics + leaderboard. Subscribes to PubSub.
+- **`lib/er_quiz_web/live/play/room_live.ex`** — Public player LiveView at `/play/:room_id`. Join flow: join form → pending → waiting. Game flow: question (answer buttons) → answered (waiting) → reveal (correct/incorrect) → stats (leaderboard) → finished. Calls `leave_player/2` on terminate only during lobby phases.
 - **`lib/er_quiz_web/live/admin/dashboard_live.ex`** — Admin dashboard LiveView at `/admin` — lists user's quizzes, inline form to create new quizzes
-- **`lib/er_quiz_web/live/admin/quiz_live.ex`** — Admin LiveView at `/admin/quizzes/:id` — quiz detail with question list, add questions with dynamic answer fields
+- **`lib/er_quiz_web/live/admin/quiz_live.ex`** — Admin LiveView with tab navigation: `/admin/quizzes/:id` (`:detail` — quiz info + start quiz), `/admin/quizzes/:id/questions` (`:questions` — add/edit questions). "Start" button opens public display (`/rooms/:room_id`) in a new tab via JS hook (`OpenRoomTab`). Extensible via `live_action`.
 - **`lib/er_quiz_web/live/auth_hook.ex`** — LiveView `on_mount` hook for session-based auth (redirects to `/admin/login` on failure)
 - **`lib/er_quiz_web/controllers/admin/session_controller.ex`** — Login/logout controller (receives Firebase token, stores in session)
 - **`lib/er_quiz_web/controllers/admin/session_html/new.html.heex`** — Login page with email/password and Google Auth via Firebase JS SDK (CDN)
@@ -114,14 +117,18 @@ Superadmins are identified by Firebase UID via the `SUPERADMIN_UIDS` env variabl
 
 Quiz rooms are real-time sessions where players join via WebSocket channels. Each room is an independent GenServer process managed by a DynamicSupervisor.
 
-**Architecture:** REST `POST /api/quizzes/:quiz_id/room` → DynamicSupervisor starts RoomServer → Players connect via Channel `room:{room_id}` → Admin monitors via LiveView `/rooms/:room_id}`
+**Architecture:** REST `POST /api/quizzes/:quiz_id/room` → DynamicSupervisor starts RoomServer → Players join via LiveView at `/play/:room_id` or Channel `room:{room_id}` → Admin monitors via LiveView `/admin/rooms/:room_id` → "Start" button opens public display at `/rooms/:room_id` in new tab (QR code only, for projecting to players)
 
-- **Opening a room:** Authenticated quiz owner calls `POST /api/quizzes/:quiz_id/room` with `max_players` (2–50, default 10). Returns `room_id`.
-- **First joiner becomes admin.** Admin is not counted toward max_players limit.
-- **Channel messages:** Listed in `@allowed_messages` in `RoomChannel`. Guard rejects unknown messages. Current messages: `admin:ban_player`, `admin:update_max_players`.
-- **PubSub:** Room state changes broadcast to `room:{room_id}` topic. Events: `{:room_state_updated, state}`, `{:player_banned, player_id}`.
+- **Opening a room:** Authenticated quiz owner calls `POST /api/quizzes/:quiz_id/room` with `max_players` (2–50, default 10). Returns `room_id`. **Limit: 1 active room per user** — returns `:room_already_active` if user already has a running room. `Rooms.find_active_room/1` checks via Registry.
+- **Admin manages via LiveView** at `/admin/rooms/:room_id` — no player-based admin. Admin accepts/bans pending players, controls game flow.
+- **Channel messages:** All admin channel messages removed; admin manages via LiveView. Channel only handles join/leave and state broadcasts.
+- **PubSub:** Room state changes broadcast to `room:{room_id}` topic. Events: `{:room_state_updated, state}`, `{:player_accepted, player_id}`, `{:player_banned, player_id}`, `{:game_state_updated, data}`, `{:answer_count_updated, count}`, `{:answer_acknowledged, player_id}`.
+- **Game flow:** Admin controls: `start_game` → `reveal_answer` → `show_stats` → `next_question` (loop) → `:finished`. Players submit answers via `submit_answer/3` during `:question` phase only. Lobby operations (join/accept/ban) blocked during game with `:game_in_progress`.
+- **Scoring:** Correct answer = 1000 base + speed bonus (up to 500, linearly decreasing over 30s). Wrong/no answer = 0. Cumulative across questions.
+- **Game broadcast payload:** Phase-appropriate data — question (answers without `is_correct` until reveal), player_answers (after reveal), answer_distribution + time_metrics + leaderboard (after stats).
 - **Telemetry:** Room join/leave events emitted via `:telemetry.execute/3` at `[:er_quiz, :rooms, :join]` and `[:er_quiz, :rooms, :leave]`.
-- **Players don't need authentication** — they connect via the `/room` socket with an optional `name` param.
+- **Players don't need authentication** — they join via `/play/:room_id` (LiveView with team name form) or connect via the `/room` socket with an optional `name` param.
+- **Player join flow:** Scan QR code / visit URL → enter team name → `Rooms.join_player/2` (pending) → waiting for admin approval → admin accepts → waiting for quiz to start → game phases (question → answered → reveal → stats → next...) → finished. Cleanup via `Rooms.leave_player/2` on disconnect (lobby phases only).
 
 ## Admin Interface
 
@@ -131,11 +138,12 @@ LiveView-based admin web interface at `/admin`. Uses Firebase client-side auth v
 
 - **Login:** `/admin/login` — email/password sign-in/sign-up + Google Auth. Firebase JS SDK v11 loaded from CDN.
 - **Dashboard:** `/admin` — landing page (LiveView, authenticated via `AuthHook`)
-- **Room Monitor:** `/admin/rooms/:room_id` — real-time room player monitoring
+- **Room Monitor:** `/admin/rooms/:room_id` — real-time room player monitoring with QR code for player join URL
 - **Sign out:** `DELETE /admin/session` via form POST with `_method=delete`
 - **Two controller types:** API controllers use `use ErQuizWeb, :controller` (JSON-only), admin HTML controllers use `use ErQuizWeb, :html_controller` (HTML+JSON)
 - **Browser pipeline:** `:browser` pipeline includes session, CSRF, live flash, root layout
-- **Asset pipeline:** esbuild bundles `assets/js/app.js` → `priv/static/assets/app.js` (includes LiveSocket setup + CSS)
+- **Asset pipeline:** esbuild bundles `assets/js/app.js` → `priv/static/assets/app.js` (includes LiveSocket setup + CSS + LiveView hooks)
+- **JS Hooks:** `OpenRoomTab` — listens for `open_room_tab` push event and opens URL in new browser tab. Hooks passed to LiveSocket via `hooks: Hooks`.
 
 Required env vars: `FIREBASE_API_KEY` (Firebase Web API key). See `.env.template`.
 
