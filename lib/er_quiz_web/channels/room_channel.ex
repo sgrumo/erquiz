@@ -60,6 +60,7 @@ defmodule ErQuizWeb.Channels.RoomChannel do
   end
 
   def handle_info({:game_state_updated, _data}, socket), do: {:noreply, socket}
+  def handle_info({:game_stopped, _}, socket), do: {:noreply, socket}
   def handle_info({:answer_count_updated, _count}, socket), do: {:noreply, socket}
   def handle_info({:answer_acknowledged, _id}, socket), do: {:noreply, socket}
 

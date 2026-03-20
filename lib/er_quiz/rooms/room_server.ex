@@ -32,8 +32,10 @@ defmodule ErQuiz.Rooms.RoomServer do
           phase: game_phase(),
           current_question_index: non_neg_integer(),
           question_started_at: DateTime.t() | nil,
+          accepting_answers: boolean(),
+          timer_ref: reference() | nil,
           answers: %{String.t() => player_answer()},
-          scores: %{String.t() => non_neg_integer()},
+          scores: %{String.t() => integer()},
           questions: [map()]
         }
 
@@ -50,7 +52,6 @@ defmodule ErQuiz.Rooms.RoomServer do
 
   @min_players 2
   @max_players 50
-  @speed_bonus_window 30
 
   # --- Client API ---
 
@@ -104,7 +105,8 @@ defmodule ErQuiz.Rooms.RoomServer do
   end
 
   @spec start_game(String.t()) ::
-          {:ok, map()} | {:error, :no_players | :no_questions | :game_in_progress | :room_not_found}
+          {:ok, map()}
+          | {:error, :no_players | :no_questions | :game_in_progress | :room_not_found}
   def start_game(room_id) do
     call(room_id, :start_game)
   end
@@ -112,7 +114,11 @@ defmodule ErQuiz.Rooms.RoomServer do
   @spec submit_answer(String.t(), String.t(), String.t()) ::
           {:ok, map()}
           | {:error,
-             :not_in_question_phase | :not_a_player | :already_answered | :invalid_answer
+             :not_in_question_phase
+             | :not_a_player
+             | :already_answered
+             | :invalid_answer
+             | :time_expired
              | :room_not_found}
   def submit_answer(room_id, player_id, answer_id) do
     call(room_id, {:submit_answer, player_id, answer_id})
@@ -134,6 +140,12 @@ defmodule ErQuiz.Rooms.RoomServer do
           {:ok, map()} | {:error, :not_in_stats_phase | :room_not_found}
   def next_question(room_id) do
     call(room_id, :next_question)
+  end
+
+  @spec stop_game(String.t()) ::
+          {:ok, state()} | {:error, :not_in_game | :room_not_found}
+  def stop_game(room_id) do
+    call(room_id, :stop_game)
   end
 
   @spec room_exists?(String.t()) :: boolean()
@@ -168,6 +180,8 @@ defmodule ErQuiz.Rooms.RoomServer do
         phase: :lobby,
         current_question_index: 0,
         question_started_at: nil,
+        accepting_answers: false,
+        timer_ref: nil,
         answers: %{},
         scores: %{},
         questions: []
@@ -230,7 +244,12 @@ defmodule ErQuiz.Rooms.RoomServer do
         if map_size(state.players) >= state.max_players do
           {:reply, {:error, :room_full}, state}
         else
-          new_state = %{state | pending: new_pending, players: Map.put(state.players, player_id, player)}
+          new_state = %{
+            state
+            | pending: new_pending,
+              players: Map.put(state.players, player_id, player)
+          }
+
           broadcast_accept(new_state, player_id)
           broadcast(new_state)
           {:reply, {:ok, sanitize_state(new_state)}, new_state}
@@ -322,12 +341,17 @@ defmodule ErQuiz.Rooms.RoomServer do
 
       true ->
         scores = state.players |> Map.keys() |> Map.new(&{&1, 0})
+        first_question = List.first(questions)
+        duration = first_question.duration
+        timer_ref = Process.send_after(self(), :question_timer_expired, duration * 1000)
 
         game = %{
           state.game
           | phase: :question,
             current_question_index: 0,
             question_started_at: DateTime.utc_now(),
+            accepting_answers: true,
+            timer_ref: timer_ref,
             answers: %{},
             scores: scores,
             questions: questions
@@ -343,11 +367,18 @@ defmodule ErQuiz.Rooms.RoomServer do
     {:reply, {:error, :game_in_progress}, state}
   end
 
-  def handle_call({:submit_answer, player_id, answer_id}, _from, %{game: %{phase: :question}} = state) do
+  def handle_call(
+        {:submit_answer, player_id, answer_id},
+        _from,
+        %{game: %{phase: :question}} = state
+      ) do
     question = current_question(state)
     valid_answer_ids = Enum.map(question.answers, & &1.id)
 
     cond do
+      not state.game.accepting_answers ->
+        {:reply, {:error, :time_expired}, state}
+
       not Map.has_key?(state.players, player_id) ->
         {:reply, {:error, :not_a_player}, state}
 
@@ -381,11 +412,14 @@ defmodule ErQuiz.Rooms.RoomServer do
   end
 
   def handle_call(:reveal_answer, _from, %{game: %{phase: :question}} = state) do
+    cancel_timer(state.game.timer_ref)
     new_scores = calculate_round_scores(state)
 
     new_game = %{
       state.game
       | phase: :reveal,
+        accepting_answers: false,
+        timer_ref: nil,
         scores: merge_scores(state.game.scores, new_scores)
     }
 
@@ -418,11 +452,17 @@ defmodule ErQuiz.Rooms.RoomServer do
       broadcast_game_state(new_state)
       {:reply, {:ok, build_game_broadcast(new_state)}, new_state}
     else
+      next_question = Enum.at(state.game.questions, next_index)
+      duration = next_question.duration
+      timer_ref = Process.send_after(self(), :question_timer_expired, duration * 1000)
+
       new_game = %{
         state.game
         | phase: :question,
           current_question_index: next_index,
           question_started_at: DateTime.utc_now(),
+          accepting_answers: true,
+          timer_ref: timer_ref,
           answers: %{}
       }
 
@@ -436,6 +476,45 @@ defmodule ErQuiz.Rooms.RoomServer do
     {:reply, {:error, :not_in_stats_phase}, state}
   end
 
+  def handle_call(:stop_game, _from, %{game: %{phase: :lobby}} = state) do
+    {:reply, {:error, :not_in_game}, state}
+  end
+
+  def handle_call(:stop_game, _from, state) do
+    cancel_timer(state.game.timer_ref)
+
+    game = %{
+      state.game
+      | phase: :lobby,
+        current_question_index: 0,
+        question_started_at: nil,
+        accepting_answers: false,
+        timer_ref: nil,
+        answers: %{},
+        scores: %{},
+        questions: []
+    }
+
+    new_state = %{state | game: game}
+    broadcast_game_stopped(new_state)
+    broadcast(new_state)
+    {:reply, {:ok, sanitize_state(new_state)}, new_state}
+  end
+
+  @impl true
+  @spec handle_info(term(), state()) :: {:noreply, state()}
+  def handle_info(:question_timer_expired, %{game: %{phase: :question}} = state) do
+    new_game = %{state.game | accepting_answers: false, timer_ref: nil}
+    new_state = %{state | game: new_game}
+    broadcast_timer_expired(new_state)
+    {:noreply, new_state}
+  end
+
+  def handle_info(:question_timer_expired, state) do
+    # Timer fired after phase already changed; ignore
+    {:noreply, state}
+  end
+
   # --- Private ---
 
   defp via(room_id, user_id) do
@@ -447,6 +526,13 @@ defmodule ErQuiz.Rooms.RoomServer do
       [{pid, _}] -> GenServer.call(pid, message)
       [] -> {:error, :room_not_found}
     end
+  end
+
+  defp cancel_timer(nil), do: :ok
+
+  defp cancel_timer(ref) do
+    Process.cancel_timer(ref)
+    :ok
   end
 
   defp sanitize_state(state) do
@@ -463,19 +549,9 @@ defmodule ErQuiz.Rooms.RoomServer do
   end
 
   defp calculate_round_scores(state) do
-    started_at = state.game.question_started_at
-
     state.game.answers
     |> Enum.map(fn {player_id, answer} ->
-      score =
-        if answer.correct do
-          elapsed = DateTime.diff(answer.answered_at, started_at, :millisecond) / 1000
-          bonus = max(0, round(500 * (1 - elapsed / @speed_bonus_window)))
-          1000 + bonus
-        else
-          0
-        end
-
+      score = if answer.correct, do: 100, else: -100
       {player_id, score}
     end)
     |> Map.new()
@@ -496,7 +572,10 @@ defmodule ErQuiz.Rooms.RoomServer do
       current_question_index: game.current_question_index,
       total_questions: length(game.questions),
       total_players: map_size(state.players),
-      answer_count: map_size(game.answers)
+      answer_count: map_size(game.answers),
+      question_started_at:
+        game.question_started_at && DateTime.to_iso8601(game.question_started_at),
+      accepting_answers: game.accepting_answers
     }
 
     base
@@ -525,6 +604,7 @@ defmodule ErQuiz.Rooms.RoomServer do
     Map.put(payload, :question, %{
       id: question.id,
       text: question.text,
+      duration: question.duration,
       answers: sanitized_answers
     })
   end
@@ -637,11 +717,27 @@ defmodule ErQuiz.Rooms.RoomServer do
     )
   end
 
+  defp broadcast_timer_expired(state) do
+    Phoenix.PubSub.broadcast(
+      ErQuiz.PubSub,
+      "room:#{state.room_id}",
+      {:timer_expired, %{}}
+    )
+  end
+
   defp broadcast_answer_count(state) do
     Phoenix.PubSub.broadcast(
       ErQuiz.PubSub,
       "room:#{state.room_id}",
       {:answer_count_updated, map_size(state.game.answers)}
+    )
+  end
+
+  defp broadcast_game_stopped(state) do
+    Phoenix.PubSub.broadcast(
+      ErQuiz.PubSub,
+      "room:#{state.room_id}",
+      {:game_stopped, %{}}
     )
   end
 

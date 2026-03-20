@@ -189,11 +189,13 @@ defmodule ErQuiz.Rooms.RoomServerTest do
     end
 
     test "rejects invalid answer_id", %{room_id: room_id, player: player} do
-      assert {:error, :invalid_answer} = RoomServer.submit_answer(room_id, player.id, Ecto.UUID.generate())
+      assert {:error, :invalid_answer} =
+               RoomServer.submit_answer(room_id, player.id, Ecto.UUID.generate())
     end
 
     test "rejects non-player", %{room_id: room_id, correct_answer: answer} do
-      assert {:error, :not_a_player} = RoomServer.submit_answer(room_id, Ecto.UUID.generate(), answer.id)
+      assert {:error, :not_a_player} =
+               RoomServer.submit_answer(room_id, Ecto.UUID.generate(), answer.id)
     end
   end
 
@@ -283,13 +285,19 @@ defmodule ErQuiz.Rooms.RoomServerTest do
   end
 
   describe "scoring" do
-    test "correct answer gets points, wrong gets zero", %{room_id: room_id, quiz: quiz} do
+    test "correct answer gets +100, wrong gets -100, no answer gets 0", %{
+      room_id: room_id,
+      quiz: quiz
+    } do
       p1 = %{id: Ecto.UUID.generate(), name: "Correct"}
       p2 = %{id: Ecto.UUID.generate(), name: "Wrong"}
+      p3 = %{id: Ecto.UUID.generate(), name: "NoAnswer"}
       {:ok, _} = RoomServer.join(room_id, p1)
       {:ok, _} = RoomServer.join(room_id, p2)
+      {:ok, _} = RoomServer.join(room_id, p3)
       {:ok, _} = RoomServer.accept_player(room_id, p1.id)
       {:ok, _} = RoomServer.accept_player(room_id, p2.id)
+      {:ok, _} = RoomServer.accept_player(room_id, p3.id)
       {:ok, _} = RoomServer.start_game(room_id)
 
       question = Enum.find(quiz.questions, &(&1.position == 0))
@@ -303,9 +311,56 @@ defmodule ErQuiz.Rooms.RoomServerTest do
 
       p1_entry = Enum.find(data.leaderboard, &(&1.player_id == p1.id))
       p2_entry = Enum.find(data.leaderboard, &(&1.player_id == p2.id))
+      p3_entry = Enum.find(data.leaderboard, &(&1.player_id == p3.id))
 
-      assert p1_entry.score >= 1000
-      assert p2_entry.score == 0
+      assert p1_entry.score == 100
+      assert p2_entry.score == -100
+      assert p3_entry.score == 0
+    end
+  end
+
+  describe "timer" do
+    test "answer rejected after timer expires", %{room_id: room_id, quiz: quiz} do
+      player = %{id: Ecto.UUID.generate(), name: "Alice"}
+      {:ok, _} = RoomServer.join(room_id, player)
+      {:ok, _} = RoomServer.accept_player(room_id, player.id)
+      {:ok, _} = RoomServer.start_game(room_id)
+
+      # Simulate timer expiry by sending the message directly
+      [{pid, _}] = Registry.lookup(ErQuiz.Rooms.Registry, room_id)
+      send(pid, :question_timer_expired)
+      # Allow GenServer to process the message
+      _ = RoomServer.get_state(room_id)
+
+      question = Enum.find(quiz.questions, &(&1.position == 0))
+      correct = Enum.find(question.answers, & &1.is_correct)
+
+      assert {:error, :time_expired} = RoomServer.submit_answer(room_id, player.id, correct.id)
+    end
+
+    test "timer is cancelled on reveal", %{room_id: room_id} do
+      player = %{id: Ecto.UUID.generate(), name: "Alice"}
+      {:ok, _} = RoomServer.join(room_id, player)
+      {:ok, _} = RoomServer.accept_player(room_id, player.id)
+      {:ok, _} = RoomServer.start_game(room_id)
+      {:ok, _} = RoomServer.reveal_answer(room_id)
+
+      # Timer message arriving after reveal should be ignored
+      [{pid, _}] = Registry.lookup(ErQuiz.Rooms.Registry, room_id)
+      send(pid, :question_timer_expired)
+      {:ok, state} = RoomServer.get_state(room_id)
+      assert state.game.phase == :reveal
+    end
+
+    test "game broadcast includes duration and question_started_at", %{room_id: room_id} do
+      player = %{id: Ecto.UUID.generate(), name: "Alice"}
+      {:ok, _} = RoomServer.join(room_id, player)
+      {:ok, _} = RoomServer.accept_player(room_id, player.id)
+      {:ok, data} = RoomServer.start_game(room_id)
+
+      assert data.question_started_at != nil
+      assert data.question.duration == 10
+      assert is_binary(data.question_started_at)
     end
   end
 
@@ -329,6 +384,52 @@ defmodule ErQuiz.Rooms.RoomServerTest do
 
     test "returns false for non-existent room" do
       refute RoomServer.room_exists?(Ecto.UUID.generate())
+    end
+  end
+
+  describe "stop_game/1" do
+    test "resets to lobby from question phase, keeps players", %{room_id: room_id} do
+      player = %{id: Ecto.UUID.generate(), name: "Alice"}
+      {:ok, _} = RoomServer.join(room_id, player)
+      {:ok, _} = RoomServer.accept_player(room_id, player.id)
+      {:ok, _} = RoomServer.start_game(room_id)
+
+      assert {:ok, state} = RoomServer.stop_game(room_id)
+      assert state.game.phase == :lobby
+      assert state.game.scores == %{}
+      assert state.game.answers == %{}
+      assert state.game.questions == []
+      assert Map.has_key?(state.players, player.id)
+    end
+
+    test "returns error when already in lobby", %{room_id: room_id} do
+      assert {:error, :not_in_game} = RoomServer.stop_game(room_id)
+    end
+
+    test "cancels timer so answers are rejected after stop", %{room_id: room_id, quiz: quiz} do
+      player = %{id: Ecto.UUID.generate(), name: "Alice"}
+      {:ok, _} = RoomServer.join(room_id, player)
+      {:ok, _} = RoomServer.accept_player(room_id, player.id)
+      {:ok, _} = RoomServer.start_game(room_id)
+      {:ok, _} = RoomServer.stop_game(room_id)
+
+      question = Enum.find(quiz.questions, &(&1.position == 0))
+      correct = Enum.find(question.answers, & &1.is_correct)
+
+      assert {:error, :not_in_question_phase} =
+               RoomServer.submit_answer(room_id, player.id, correct.id)
+    end
+
+    test "can start game again after stop", %{room_id: room_id} do
+      player = %{id: Ecto.UUID.generate(), name: "Alice"}
+      {:ok, _} = RoomServer.join(room_id, player)
+      {:ok, _} = RoomServer.accept_player(room_id, player.id)
+      {:ok, _} = RoomServer.start_game(room_id)
+      {:ok, _} = RoomServer.stop_game(room_id)
+
+      assert {:ok, data} = RoomServer.start_game(room_id)
+      assert data.phase == :question
+      assert data.current_question_index == 0
     end
   end
 

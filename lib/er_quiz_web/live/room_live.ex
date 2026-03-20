@@ -110,6 +110,16 @@ defmodule ErQuizWeb.RoomLive do
     end
   end
 
+  def handle_event("stop_game", _params, socket) do
+    case Rooms.stop_game(socket.assigns.room_id) do
+      {:ok, _state} ->
+        {:noreply, put_flash(socket, :info, "Game stopped")}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Could not stop game")}
+    end
+  end
+
   def handle_event("close_room", _params, socket) do
     Rooms.close_room(socket.assigns.room_id)
     {:noreply, push_navigate(socket, to: ~p"/admin")}
@@ -123,13 +133,26 @@ defmodule ErQuizWeb.RoomLive do
   end
 
   def handle_info({:game_state_updated, data}, socket) do
-    {:noreply, assign(socket, game_phase: data.phase, game_data: data, answer_count: data.answer_count)}
+    {:noreply,
+     assign(socket, game_phase: data.phase, game_data: data, answer_count: data.answer_count)}
   end
 
   def handle_info({:answer_count_updated, count}, socket) do
     {:noreply, assign(socket, answer_count: count)}
   end
 
+  def handle_info({:game_stopped, _}, socket) do
+    case Rooms.get_room_state(socket.assigns.room_id) do
+      {:ok, state} ->
+        {:noreply,
+         assign(socket, room_state: state, game_phase: :lobby, game_data: nil, answer_count: 0)}
+
+      {:error, _} ->
+        {:noreply, assign(socket, game_phase: :lobby, game_data: nil, answer_count: 0)}
+    end
+  end
+
+  def handle_info({:timer_expired, _}, socket), do: {:noreply, socket}
   def handle_info({:player_accepted, _player_id}, socket), do: {:noreply, socket}
   def handle_info({:player_banned, _player_id}, socket), do: {:noreply, socket}
   def handle_info({:answer_acknowledged, _player_id}, socket), do: {:noreply, socket}
@@ -258,6 +281,13 @@ defmodule ErQuizWeb.RoomLive do
         <h2 style="margin:0;">
           Question {@game_data.current_question_index + 1}/{@game_data.total_questions}
         </h2>
+        <.countdown_timer
+          id="admin-countdown"
+          started_at={@game_data.question_started_at}
+          duration={@game_data.question.duration}
+          style="font-size:1.5rem;"
+          label="s"
+        />
         <span style="color:#666;">
           {@answer_count}/{@game_data.total_players} answered
         </span>
@@ -278,10 +308,17 @@ defmodule ErQuizWeb.RoomLive do
         <% end %>
       </div>
 
-      <button type="button" phx-click="reveal_answer" class="btn btn-primary"
-        style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
-        Reveal Answer
-      </button>
+      <div style="display:flex;gap:1rem;">
+        <button type="button" phx-click="reveal_answer" class="btn btn-primary"
+          style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
+          Reveal Answer
+        </button>
+        <button type="button" phx-click="stop_game" class="btn btn-secondary"
+          data-confirm="Stop the game and return to lobby?"
+          style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
+          Stop Game
+        </button>
+      </div>
     </div>
     """
   end
@@ -339,10 +376,17 @@ defmodule ErQuizWeb.RoomLive do
         </tbody>
       </table>
 
-      <button type="button" phx-click="show_stats" class="btn btn-primary"
-        style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
-        Show Stats
-      </button>
+      <div style="display:flex;gap:1rem;">
+        <button type="button" phx-click="show_stats" class="btn btn-primary"
+          style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
+          Show Stats
+        </button>
+        <button type="button" phx-click="stop_game" class="btn btn-secondary"
+          data-confirm="Stop the game and return to lobby?"
+          style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
+          Stop Game
+        </button>
+      </div>
     </div>
     """
   end
@@ -359,7 +403,7 @@ defmodule ErQuizWeb.RoomLive do
       <.time_metrics_card metrics={@game_data.time_metrics} />
       <.leaderboard_table leaderboard={@game_data.leaderboard} />
 
-      <div style="margin-top:2rem;">
+      <div style="display:flex;gap:1rem;margin-top:2rem;">
         <%= if @game_data.current_question_index + 1 < @game_data.total_questions do %>
           <button type="button" phx-click="next_question" class="btn btn-primary"
             style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
@@ -371,6 +415,11 @@ defmodule ErQuizWeb.RoomLive do
             Finish Quiz
           </button>
         <% end %>
+        <button type="button" phx-click="stop_game" class="btn btn-secondary"
+          data-confirm="Stop the game and return to lobby?"
+          style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
+          Stop Game
+        </button>
       </div>
     </div>
     """
@@ -384,7 +433,12 @@ defmodule ErQuizWeb.RoomLive do
 
       <.leaderboard_table leaderboard={@game_data.leaderboard} />
 
-      <div style="margin-top:2rem;">
+      <div style="display:flex;gap:1rem;margin-top:2rem;">
+        <button type="button" phx-click="stop_game" class="btn btn-primary"
+          data-confirm="Stop the game and return to lobby?"
+          style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
+          Restart Game
+        </button>
         <button type="button" phx-click="close_room" class="btn btn-secondary"
           style="padding:0.75rem 2rem;font-size:1.1rem;font-weight:600;">
           Close Room
@@ -393,5 +447,4 @@ defmodule ErQuizWeb.RoomLive do
     </div>
     """
   end
-
 end

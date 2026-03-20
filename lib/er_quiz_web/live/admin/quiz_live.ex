@@ -331,6 +331,7 @@ defmodule ErQuizWeb.Admin.QuizLive do
             <div style="display:flex;justify-content:space-between;align-items:flex-start;">
               <div>
                 <strong>Q{qi + 1}.</strong> {question.text}
+                <span style="color:#888;font-size:0.85rem;margin-left:0.5rem;">({question.duration}s)</span>
               </div>
               <button
                 :if={@editing_question_id != question.id}
@@ -382,6 +383,22 @@ defmodule ErQuizWeb.Admin.QuizLive do
             phx-debounce="300"
           />
           <span :for={{msg, _} <- @question_form[:text].errors} style="color:red;font-size:0.85rem;">
+            {msg}
+          </span>
+        </div>
+
+        <div style="margin-bottom:0.75rem;">
+          <label for="question_duration" style="display:block;font-weight:600;margin-bottom:0.25rem;">Duration (seconds)</label>
+          <input
+            type="number"
+            id="question_duration"
+            name="question[duration]"
+            value={@question_form[:duration].value}
+            min="1"
+            max="300"
+            style="width:100px;padding:0.5rem;border:1px solid #ccc;border-radius:4px;"
+          />
+          <span :for={{msg, _} <- @question_form[:duration].errors} style="color:red;font-size:0.85rem;">
             {msg}
           </span>
         </div>

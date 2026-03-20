@@ -3,7 +3,14 @@ defmodule ErQuizWeb.Display.RoomLive do
 
   use ErQuizWeb, :live_view
 
-  import ErQuizWeb.GameComponents, only: [display_leaderboard: 1, answer_color: 1, bar_width: 2, format_time: 1]
+  import ErQuizWeb.GameComponents,
+    only: [
+      display_leaderboard: 1,
+      answer_color: 1,
+      bar_width: 2,
+      format_time: 1,
+      countdown_timer: 1
+    ]
 
   alias ErQuiz.Rooms
   alias ErQuizWeb.QRCode
@@ -50,13 +57,19 @@ defmodule ErQuizWeb.Display.RoomLive do
   @spec handle_info(term(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_info({:game_state_updated, data}, socket) do
-    {:noreply, assign(socket, display_phase: data.phase, game_data: data, answer_count: data.answer_count)}
+    {:noreply,
+     assign(socket, display_phase: data.phase, game_data: data, answer_count: data.answer_count)}
   end
 
   def handle_info({:answer_count_updated, count}, socket) do
     {:noreply, assign(socket, answer_count: count)}
   end
 
+  def handle_info({:game_stopped, _}, socket) do
+    {:noreply, assign(socket, display_phase: :lobby, game_data: nil, answer_count: 0)}
+  end
+
+  def handle_info({:timer_expired, _}, socket), do: {:noreply, socket}
   def handle_info({:room_state_updated, _state}, socket), do: {:noreply, socket}
   def handle_info({:player_accepted, _id}, socket), do: {:noreply, socket}
   def handle_info({:player_banned, _id}, socket), do: {:noreply, socket}
@@ -133,6 +146,13 @@ defmodule ErQuizWeb.Display.RoomLive do
         <h1 style="font-size:1.5rem;margin:0;">
           Question {@game_data.current_question_index + 1}/{@game_data.total_questions}
         </h1>
+        <.countdown_timer
+          id="display-countdown"
+          started_at={@game_data.question_started_at}
+          duration={@game_data.question.duration}
+          style="font-size:2rem;"
+          label="s"
+        />
         <span style="font-size:1.2rem;color:#666;">
           {@answer_count}/{@game_data.total_players} answered
         </span>
@@ -236,5 +256,4 @@ defmodule ErQuizWeb.Display.RoomLive do
     </div>
     """
   end
-
 end

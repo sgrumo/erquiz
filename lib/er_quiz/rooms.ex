@@ -71,7 +71,8 @@ defmodule ErQuiz.Rooms do
   # --- Game flow ---
 
   @spec start_game(String.t()) ::
-          {:ok, map()} | {:error, :no_players | :no_questions | :game_in_progress | :room_not_found}
+          {:ok, map()}
+          | {:error, :no_players | :no_questions | :game_in_progress | :room_not_found}
   def start_game(room_id) do
     RoomServer.start_game(room_id)
   end
@@ -79,7 +80,10 @@ defmodule ErQuiz.Rooms do
   @spec submit_answer(String.t(), String.t(), String.t()) ::
           {:ok, map()}
           | {:error,
-             :not_in_question_phase | :not_a_player | :already_answered | :invalid_answer
+             :not_in_question_phase
+             | :not_a_player
+             | :already_answered
+             | :invalid_answer
              | :room_not_found}
   def submit_answer(room_id, player_id, answer_id) do
     RoomServer.submit_answer(room_id, player_id, answer_id)
@@ -101,5 +105,11 @@ defmodule ErQuiz.Rooms do
           {:ok, map()} | {:error, :not_in_stats_phase | :room_not_found}
   def next_question(room_id) do
     RoomServer.next_question(room_id)
+  end
+
+  @spec stop_game(String.t()) ::
+          {:ok, RoomServer.state()} | {:error, :not_in_game | :room_not_found}
+  def stop_game(room_id) do
+    RoomServer.stop_game(room_id)
   end
 end

@@ -12,6 +12,7 @@ defmodule ErQuiz.Quizzes.Question do
           text: String.t(),
           type: question_type(),
           position: integer(),
+          duration: pos_integer(),
           quiz_id: Ecto.UUID.t() | nil,
           quiz: Quiz.t() | Ecto.Association.NotLoaded.t(),
           answers: [Answer.t()] | Ecto.Association.NotLoaded.t(),
@@ -26,6 +27,7 @@ defmodule ErQuiz.Quizzes.Question do
     field :text, :string
     field :type, :string, default: "multiple_choice"
     field :position, :integer, default: 0
+    field :duration, :integer, default: 10
 
     belongs_to :quiz, Quiz
 
@@ -37,8 +39,9 @@ defmodule ErQuiz.Quizzes.Question do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(question, attrs) do
     question
-    |> cast(attrs, [:text, :type, :position])
+    |> cast(attrs, [:text, :type, :position, :duration])
     |> validate_required([:text])
+    |> validate_number(:duration, greater_than: 0, less_than_or_equal_to: 300)
     |> cast_assoc(:answers, with: &Answer.changeset/2)
     |> validate_answer_count()
     |> validate_correct_answer()

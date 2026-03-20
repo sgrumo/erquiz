@@ -3,7 +3,7 @@ defmodule ErQuizWeb.Play.RoomLive do
 
   use ErQuizWeb, :live_view
 
-  import ErQuizWeb.GameComponents, only: [player_leaderboard: 1]
+  import ErQuizWeb.GameComponents, only: [player_leaderboard: 1, countdown_timer: 1]
 
   alias ErQuiz.Rooms
 
@@ -85,6 +85,9 @@ defmodule ErQuizWeb.Play.RoomLive do
       {:error, :already_answered} ->
         {:noreply, socket}
 
+      {:error, :time_expired} ->
+        {:noreply, assign(socket, phase: :time_expired)}
+
       {:error, _reason} ->
         {:noreply, put_flash(socket, :error, "Could not submit answer")}
     end
@@ -103,7 +106,7 @@ defmodule ErQuizWeb.Play.RoomLive do
 
   def handle_info({:game_state_updated, data}, socket) do
     # Only process game events for accepted players
-    if socket.assigns.phase in [:waiting, :question, :answered, :reveal, :stats] do
+    if socket.assigns.phase in [:waiting, :question, :answered, :time_expired, :reveal, :stats] do
       socket = assign(socket, game_data: data)
 
       socket =
@@ -153,6 +156,37 @@ defmodule ErQuizWeb.Play.RoomLive do
     end
   end
 
+  def handle_info({:timer_expired, _}, socket) do
+    if socket.assigns.phase == :question do
+      {:noreply, assign(socket, phase: :time_expired)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:game_stopped, _}, socket) do
+    if socket.assigns.phase in [
+         :waiting,
+         :question,
+         :answered,
+         :time_expired,
+         :reveal,
+         :stats,
+         :finished
+       ] do
+      {:noreply,
+       assign(socket,
+         phase: :waiting,
+         current_question: nil,
+         selected_answer_id: nil,
+         was_correct: nil,
+         game_data: nil
+       )}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_info({:answer_count_updated, _count}, socket), do: {:noreply, socket}
 
   def handle_info({:answer_acknowledged, player_id}, socket) do
@@ -188,7 +222,9 @@ defmodule ErQuizWeb.Play.RoomLive do
         <% :waiting -> %>
           <.waiting_view player_name={@player_name} player_count={@player_count} />
         <% :question -> %>
-          <.question_view question={@current_question} player_name={@player_name} />
+          <.question_view question={@current_question} player_name={@player_name} game_data={@game_data} />
+        <% :time_expired -> %>
+          <.time_expired_view />
         <% :answered -> %>
           <.answered_view player_name={@player_name} />
         <% :reveal -> %>
@@ -281,6 +317,16 @@ defmodule ErQuizWeb.Play.RoomLive do
     ~H"""
     <div>
       <div style="background:#f0f7ff;padding:1.5rem;border-radius:8px;border:1px solid #cce0ff;margin-bottom:1.5rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+          <span style="font-size:0.9rem;color:#666;">Time remaining</span>
+          <.countdown_timer
+            id="player-countdown"
+            started_at={@game_data.question_started_at}
+            duration={@question.duration}
+            style="font-size:1.5rem;"
+            label=""
+          />
+        </div>
         <p style="font-size:1.2rem;font-weight:600;margin:0;text-align:center;">{@question.text}</p>
       </div>
       <div style="display:grid;gap:0.75rem;">
@@ -295,6 +341,16 @@ defmodule ErQuizWeb.Play.RoomLive do
           </button>
         <% end %>
       </div>
+    </div>
+    """
+  end
+
+  @spec time_expired_view(map()) :: Phoenix.LiveView.Rendered.t()
+  defp time_expired_view(assigns) do
+    ~H"""
+    <div style="text-align:center;background:#fff8e1;padding:2rem;border-radius:8px;border:1px solid #ffe082;">
+      <h2 style="margin-top:0;color:#e65100;">Time's up!</h2>
+      <p style="color:#666;">Waiting for the host to reveal the answer...</p>
     </div>
     """
   end

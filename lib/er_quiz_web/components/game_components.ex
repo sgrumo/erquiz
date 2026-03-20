@@ -115,6 +115,22 @@ defmodule ErQuizWeb.GameComponents do
     """
   end
 
+  @spec countdown_timer(map()) :: Phoenix.LiveView.Rendered.t()
+  def countdown_timer(assigns) do
+    ~H"""
+    <div
+      id={"countdown-#{@id}"}
+      phx-hook="CountdownTimer"
+      data-started-at={@started_at}
+      data-duration={@duration}
+      style={@style}
+    >
+      <span data-countdown-display style="font-weight:700;font-size:inherit;">{@duration}</span>
+      <span :if={@label} style="font-size:0.85em;color:#666;margin-left:0.25rem;">{@label}</span>
+    </div>
+    """
+  end
+
   # --- Helpers ---
 
   @spec bar_width(non_neg_integer(), non_neg_integer()) :: float()
@@ -122,7 +138,9 @@ defmodule ErQuizWeb.GameComponents do
   def bar_width(count, total), do: Float.round(count / total * 100, 1)
 
   @spec format_time(number()) :: String.t()
-  def format_time(seconds) when is_float(seconds), do: :erlang.float_to_binary(seconds, decimals: 1)
+  def format_time(seconds) when is_float(seconds),
+    do: :erlang.float_to_binary(seconds, decimals: 1)
+
   def format_time(seconds) when is_integer(seconds), do: Integer.to_string(seconds)
   def format_time(_), do: "0"
 
